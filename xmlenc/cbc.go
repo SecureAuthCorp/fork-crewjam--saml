@@ -109,12 +109,17 @@ func (e CBC) Decrypt(key interface{}, ciphertextEl *etree.Element) ([]byte, erro
 		return nil, err
 	}
 
-	if len(ciphertext) < block.BlockSize() {
+	// The IV is prefixed, and at least one whole block must follow it.
+	// CryptBlocks panics on input that is not a whole number of blocks.
+	if len(ciphertext) < 2*block.BlockSize() {
 		return nil, errors.New("ciphertext too short")
 	}
+	if len(ciphertext)%block.BlockSize() != 0 {
+		return nil, errors.New("ciphertext is not a whole number of blocks")
+	}
 
-	iv := ciphertext[:aes.BlockSize]
-	ciphertext = ciphertext[aes.BlockSize:]
+	iv := ciphertext[:block.BlockSize()]
+	ciphertext = ciphertext[block.BlockSize():]
 
 	mode := cipher.NewCBCDecrypter(block, iv)
 	plaintext := make([]byte, len(ciphertext))
@@ -150,11 +155,15 @@ var (
 		cipher:    aes.NewCipher,
 	}
 
-	// TripleDES implements 3DES in CBC mode for encryption and decryption
+	// TripleDES implements 3DES (DES-EDE3) in CBC mode for encryption and
+	// decryption, with a 24 byte key as XML Encryption section 5.2.1 requires.
+	// 3DES is a legacy cipher with a 64-bit block, so it is not registered as a
+	// decrypter: a document naming tripledes-cbc gets ErrAlgorithmNotImplemented
+	// unless the application opts in with RegisterDecrypter(TripleDES).
 	TripleDES BlockCipher = CBC{
-		keySize:   8,
+		keySize:   24,
 		algorithm: "http://www.w3.org/2001/04/xmlenc#tripledes-cbc",
-		cipher:    des.NewCipher,
+		cipher:    des.NewTripleDESCipher,
 	}
 )
 
@@ -162,7 +171,6 @@ func init() {
 	RegisterDecrypter(AES128CBC)
 	RegisterDecrypter(AES192CBC)
 	RegisterDecrypter(AES256CBC)
-	RegisterDecrypter(TripleDES)
 }
 
 func appendPadding(buf []byte, blockSize int) []byte {

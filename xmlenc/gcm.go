@@ -5,6 +5,7 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 
@@ -119,6 +120,12 @@ func (e GCM) Decrypt(key interface{}, ciphertextEl *etree.Element) ([]byte, erro
 		return nil, err
 	}
 
+	// The nonce is prefixed and the tag appended. Anything shorter is malformed
+	// and would make the slicing below panic.
+	if len(ciphertext) < aesgcm.NonceSize()+aesgcm.Overhead() {
+		return nil, errors.New("ciphertext too short")
+	}
+
 	nonce := ciphertext[:aesgcm.NonceSize()]
 	text := ciphertext[aesgcm.NonceSize():]
 
@@ -136,8 +143,24 @@ var (
 		algorithm: "http://www.w3.org/2009/xmlenc11#aes128-gcm",
 		cipher:    aes.NewCipher,
 	}
+
+	// AES192GCM implements AES192-GCM mode for encryption and decryption
+	AES192GCM BlockCipher = GCM{
+		keySize:   24,
+		algorithm: "http://www.w3.org/2009/xmlenc11#aes192-gcm",
+		cipher:    aes.NewCipher,
+	}
+
+	// AES256GCM implements AES256-GCM mode for encryption and decryption
+	AES256GCM BlockCipher = GCM{
+		keySize:   32,
+		algorithm: "http://www.w3.org/2009/xmlenc11#aes256-gcm",
+		cipher:    aes.NewCipher,
+	}
 )
 
 func init() {
 	RegisterDecrypter(AES128GCM)
+	RegisterDecrypter(AES192GCM)
+	RegisterDecrypter(AES256GCM)
 }

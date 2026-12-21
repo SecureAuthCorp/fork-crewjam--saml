@@ -11,6 +11,7 @@ require (
 	github.com/russellhaering/goxmldsig v1.5.0
 	golang.org/x/crypto v0.41.0
 	gotest.tools v2.2.0+incompatible
+	gotest.tools/v3 v3.5.2
 )
 
 require (
